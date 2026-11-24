@@ -114,9 +114,11 @@ export function homeworkV4(ctx, startLevel) {
         onLock: refresh,
         onSkip: () => { body.replaceChildren(); feedback.replaceChildren(); mountTask(t, ui); refresh(); },
       };
+      const context = lesson.practiceContext?.[t.id];
+      const taskText = context ? `${t.text}\n\n**Исходные данные**\n\n${context}` : t.text;
       const card = h('div', { class: 'card lec-check hw-task' },
         h('div', { class: 'task-title' }, h('span', {}, `Задание ${i + 1} из ${tasks.length}`), h('span', { class: 'pill pts' }, `${pts(t)} б.`)),
-        h('div', { class: 'task-text', html: md(t.text) }), body, feedback, footer);
+        h('div', { class: 'task-text', html: md(taskText) }), body, feedback, footer);
       return [card, ui, t];
     });
     mount(head(levelTitle(lesson, level)),

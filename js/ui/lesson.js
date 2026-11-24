@@ -621,13 +621,13 @@ export async function renderLesson(app, discipline, n) {
     const footer = h('div', { class: 'task-footer' });
     const pct = Math.round(index / total * 100);
     const caseDef = t.case && Array.isArray(lesson.cases) ? lesson.cases.find(c => c && c.id === t.case) : null;
-    // кейс раскрыт у первого задания кейса и свёрнут у следующих
+    const context = lesson.practiceContext?.[t.id];
+    // В v5 данные командного кейса видны на каждом задании, которое на них ссылается.
     const caseBlock = caseDef
-      ? h('details', { class: 'case card', open: tasks.findIndex(x => x.case === t.case) === index },
+      ? h('details', { class: 'case card', open: isV5(lesson) || tasks.findIndex(x => x.case === t.case) === index },
         h('summary', {}, `Кейс: ${caseDef.title}`), h('div', { html: md(caseDef.text) }))
       : '';
-    const context = lesson.practiceContext?.[t.id];
-    const taskText = context ? `**Исходные данные**\n\n${context}\n\n${t.text}` : t.text;
+    const taskText = context ? `${t.text}\n\n**Исходные данные**\n\n${context}` : t.text;
     const sheet = cheatSheet();
     add(view, header(), v2 ? tools(true, !!sheet, v4) : '',
       grid('practice', sheet, [
