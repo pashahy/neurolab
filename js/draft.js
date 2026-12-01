@@ -5,6 +5,7 @@ import { reflectionFilled, NEXT_MAX } from './grading-v4.js';
 import { cleanPaste } from './signals-v4.js';
 import { isSealedLesson } from './sealed-content.js';
 import { migrateLegacyDraft } from './sealed-state.js';
+import { reopenMissingFiles } from './file-task-policy.js';
 
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 
@@ -59,6 +60,8 @@ export function repairDraft(d, lesson, now = Date.now()) {
     delete out.sp;
     if (d.sp === 1) out.sp = 1; else migrateLegacyDraft(lesson, out);
   }
+  // Снимаем старые пропуски до восстановления этапов: v4 сам проверит инструктаж и лекцию.
+  reopenMissingFiles(out, tasks);
   if (v4) return repairV4(out, d, lesson, { variant, withVariants, tasks, goalTasks });
   if (v2) {
     const open = firstOpenSection(lecture, out.locked);

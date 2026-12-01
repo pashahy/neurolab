@@ -1,6 +1,7 @@
 import { h, add } from '../util/dom.js';
 import { pts } from './common.js';
 import { FILE_EXTS, MAX_FILE_MB, UPLOAD_MSG, allowedExts, limitMb, checkFile, cleanName, fileExt } from '../upload.js';
+import { requiredFile, uploadedFile, fileDefenseQuestions } from '../file-task-policy.js';
 
 // Задание с загрузкой файла (ПК-вариант). Ответ: { key, name, size, ext, uploadedAt }.
 // render получает в ctx функцию upload(file) -> Promise<ответ> (js/ui/lesson.js); в демо-занятии
@@ -23,7 +24,7 @@ export default {
     if (t.note !== undefined && typeof t.note !== 'string') e.push('file: note — строка');
     return e;
   },
-  ready: (t, a) => !!(a && a.key),
+  ready: (t, a) => uploadedFile(a),
   check: t => ({ score: 0, max: pts(t), manual: true }),
   toText: (t, a) => (a && a.key ? `Файл: ${a.name} (${kb(a.size)} КБ)` : ''),
   render(t, el, { answer, onChange, locked, upload, demo, setBusy: notifyBusy }) {
@@ -129,9 +130,14 @@ export default {
     if (current) showDone();
     else if (!isDemo && typeof navigator !== 'undefined' && navigator.onLine === false) status.append(h('p', { class: 'hint' }, UPLOAD_MSG.offline));
     add(el,
+      requiredFile(t) ? h('p', { class: 'hint file-required' }, 'Обязательное задание: загрузите файл и нажмите «Сохранить ответ», чтобы пройти дальше. Если загрузка не удалась, ответ остаётся в черновике — повторите попытку или сообщите преподавателю.') : '',
       t.note ? h('p', { class: 'hint file-note' }, `💡 ${t.note}`) : '',
       rubric,
       isDemo ? h('p', { class: 'hint file-demo' }, 'В демо-занятии файл не загружается') : '',
-      zone, status);
+      zone, status,
+      h('details', { class: 'file-defense' },
+        h('summary', {}, 'Как подготовиться к мини-защите файла'),
+        h('p', { class: 'hint' }, 'Преподаватель может попросить за 1–2 минуты объяснить часть вашей работы и внести небольшое изменение. Сохраните редактируемый исходник и укажите использованные источники и помощь, в том числе ИИ.'),
+        h('ol', {}, fileDefenseQuestions({ ext: accept.length === 1 ? accept[0] : '' }).map(q => h('li', {}, q)))));
   },
 };

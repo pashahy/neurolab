@@ -20,6 +20,7 @@ import { xpGain, levelFor, newBadges, BADGES } from '../gamification.js';
 import { buildSubmission, LIMIT_TEXT, holdText, rejectText } from '../submit.js';
 import { queuedLive } from './queued-live.js';
 import { uploadFile } from '../upload.js';
+import { canSkipTask, missingFiles, requiredFile } from '../file-task-policy.js';
 import { CHARACTERS } from '../../content/story.js';
 import { stageLabel, isAdv, practiceV4, advIntroNeeded, hasUnseenRules, hasHomework } from '../lesson-v4.js';
 import { introV4, goalV4, warmupV4, safetyV4, reflectV4, criteriaCard, advIntroV4, markCard, groupCommentCard } from './lesson-v4.js';
@@ -399,6 +400,7 @@ export async function renderLesson(app, discipline, n) {
     if (isSealedTask(t)) checker.watch(t.id, { onStatus, onReveal: onRevealed });
     function lock() {
       if (busy || D.locked[t.id]) return;
+      if (requiredFile(t) && !type.ready(t, D.answers[t.id])) return;
       D.locked[t.id] = true;
       S();
       if (isSealedTask(t)) {
@@ -412,7 +414,7 @@ export async function renderLesson(app, discipline, n) {
       if (ui.onLock) ui.onLock();
     }
     function skip() {
-      if (busy || ui.noSkip) return;
+      if (busy || ui.noSkip || !canSkipTask(t)) return;
       if (!confirm(ui.skipConfirm || 'Пропустить задание? За него будет 0 баллов, вернуться к нему нельзя.')) return;
       if (!type.manual || D.answers[t.id] === undefined) D.answers[t.id] = null;
       D.locked[t.id] = true;
@@ -426,7 +428,7 @@ export async function renderLesson(app, discipline, n) {
         h('button', { class: 'btn primary big', type: 'button', disabled: busy || !type.ready(t, D.answers[t.id]), onclick: lock }, type.manual ? 'Сохранить ответ' : 'Проверить');
       if (ui.previous && !locked) ui.previous.disabled = busy;
       footer.replaceChildren(ui.previous ? h('div', { class: 'task-actions' }, ui.previous, action) : action || '',
-        locked || ui.noSkip ? '' : h('button', { class: 'link-btn', type: 'button', disabled: busy, onclick: skip }, 'Пропустить задание'));
+        locked || ui.noSkip || !canSkipTask(t) ? '' : h('button', { class: 'link-btn', type: 'button', disabled: busy, onclick: skip }, 'Пропустить задание'));
     }
     const locked = !!D.locked[t.id];
     // ответ может прийти после сохранения/пропуска задания, сдачи работы или ухода с экрана — тогда он не пишется
@@ -682,7 +684,13 @@ export async function renderLesson(app, discipline, n) {
 
   // Сдача занятия: общая для v2 (кнопка на экране finish) и v4 (кнопка «Сдать работу» на экране итогов).
   // Для v4 к сдаче добавляется поле v4, а после сдачи показывается отметка и ДЗ.
-  async function doSubmit({ submitBtn, errLine, grade, subAnswers, subTexts }) {
+  async function doSubmit({ submitBtn, errLine, grade, subAnswers, subTexts, timedOut = false }) {
+    // Истечение времени контрольной по-прежнему отправляет частичную работу автоматически.
+    // Обычная сдача не очищает черновик и не попадает в очередь без обязательного файла.
+    if (!timedOut && missingFiles(lesson, subAnswers, draft.variant).length) {
+      errLine.textContent = 'Загрузите файл в обязательном задании ПК-варианта. Вернитесь к заданиям: ответы сохранены в черновике.';
+      return;
+    }
     submitBtn.disabled = true;
     errLine.textContent = '';
     if (preview) {
@@ -814,7 +822,7 @@ export async function renderLesson(app, discipline, n) {
         if (closed || evicted) return;
         const { grade, answers, texts } = submissionParts(lesson, draft);
         view.replaceChildren(h('p', { class: 'loading' }, 'Время вышло. Отправляем работу…'));
-        doSubmit({ submitBtn: { disabled: false, textContent: '' }, errLine: { textContent: '' }, grade, subAnswers: answers, subTexts: texts });
+        doSubmit({ submitBtn: { disabled: false, textContent: '' }, errLine: { textContent: '' }, grade, subAnswers: answers, subTexts: texts, timedOut: true });
       },
     });
   }

@@ -1,4 +1,5 @@
 import { h } from '../util/dom.js';
+import { fileDefenseQuestions } from '../file-task-policy.js';
 import { md, round1 } from '../util/text.js';
 import { TASK_TYPES } from '../tasks/registry.js';
 import { loadSealedLesson as loadLesson, isSealedLesson } from '../sealed-content.js';
@@ -63,7 +64,12 @@ export function fileRow(ctx, a) {
   });
   return h('div', { class: 'file-row' },
     h('div', { class: 'file-line' }, h('span', { class: 'file-label' }, `📎 ${a.name || 'файл'} (${kb(a.size)} КБ)`), btn),
-    err, link);
+    err, link,
+    h('details', { class: 'file-defense' },
+      h('summary', {}, 'Проверить самостоятельность · мини-защита 1–2 минуты'),
+      h('p', { class: 'hint' }, 'Выберите фрагмент и небольшое изменение сами после открытия файла. При работе в паре спросите каждого отдельно.'),
+      h('ol', {}, fileDefenseQuestions(a).map(q => h('li', {}, q))),
+      h('p', { class: 'hint' }, 'Зафиксируйте в комментарии: выбранный фрагмент, изменение и что студент объяснил или выполнил. Оценку выставляйте по критериям задания. Если результат неясен, проведите дополнительную проверку; загрузка файла и скорость ответа сами по себе не доказывают авторство.')));
 }
 
 // ---------- очередь «Проверка» ----------
