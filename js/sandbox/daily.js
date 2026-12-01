@@ -40,10 +40,11 @@ export function outcomeView(sub) {
     return ok;
   }
   const failed = Array.isArray(r.failed) ? r.failed : [];
+  const feedback = Array.isArray(r.feedback) ? r.feedback.filter(x => x && typeof x.message === 'string').slice(0, 3) : [];
   if (r.score !== undefined && r.min !== undefined) { // задание-промпт: порог по оценке, а не номера проверок
     return { kind: 'fail', failed, text: `Оценка промпта ${Number(r.score)} из 100, нужно не меньше ${Number(r.min)}. Поправь промпт и сдай ещё раз` };
   }
-  return { kind: 'fail', failed, text: failed.length ? `Не прошли проверки № ${failed.map(i => Number(i) + 1).join(', ')}. Проверь и сдай ещё раз` : 'Пока не сходится. Проверь и сдай ещё раз' };
+  return { kind: 'fail', failed, ...(feedback.length ? { feedback } : {}), text: failed.length ? `Не прошли проверки № ${failed.map(i => Number(i) + 1).join(', ')}. Проверь и сдай ещё раз` : 'Пока не сходится. Проверь и сдай ещё раз' };
 }
 
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -153,6 +154,11 @@ export function mountDailyPanel(container, opts) {
       const code = opts.getCode ? opts.getCode() : '';
       const pk = storage.loadPy().packages;
       const { results } = await runPython(code, runs, pk.length ? { packages: pk } : undefined);
+      const crashed = results.findIndex(r => !r || !r.ok);
+      if (crashed >= 0) {
+        const error = results[crashed] && results[crashed].error;
+        return { invalid: true, stop: `Запуск №${crashed + 1} завершился ошибкой. Исправь код и проверь ещё раз.`, detail: error || 'Python не вернул результат. Попробуй запустить код ещё раз.' };
+      }
       const outputs = results.map(r => (r && r.ok ? String(r.output || '') : ''));
       return { sol: buildSandboxSolution({ d, taskId: task.id, date: opts.date, token: a.token, outputs, source: treeSrc }) };
     }
@@ -175,7 +181,11 @@ export function mountDailyPanel(container, opts) {
     try {
       if (!solution) {
         const c = await collect();
-        if (c.stop) { say('held', c.stop); return { state: 'held' }; }
+        if (c.stop) {
+          say(c.invalid ? 'bad' : 'held', c.stop);
+          if (c.detail) result.append(h('pre', { class: 'py-err' }, c.detail));
+          return { state: c.invalid ? 'error' : 'held' };
+        }
         solution = c.sol;
       }
       const sub = await submitSandbox(app.submitter, solution);
@@ -231,6 +241,10 @@ export function mountDailyPanel(container, opts) {
     }
     if (v.kind === 'ok') { result.append(h('p', {}, v.text)); btn.hidden = true; return; }
     result.append(h('p', {}, v.text));
+    if (v.feedback) v.feedback.forEach(f => result.append(h('div', { class: 'sbx-test-feedback' },
+      h('strong', {}, `Проверка №${f.test}: `), f.message,
+      typeof f.input === 'string' ? h('pre', { class: 'py-err' }, `Ввод: ${f.input || '(пустая строка)'}`) : '',
+      typeof f.actual === 'string' ? h('pre', { class: 'py-err' }, `Получено: ${f.actual || '(пустой вывод)'}`) : '')));
     if (v.kind === 'rejected' || v.kind === 'fail') btn.textContent = 'Решить ещё раз';
     if (v.kind === 'queued' || v.kind === 'held') btn.hidden = true;
   }
