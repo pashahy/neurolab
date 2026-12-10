@@ -3,12 +3,14 @@
 // gate(c, t) вызывается из task() на задании кейса и либо рисует экран команды вместо задания (true), либо пропускает (false);
 // banner / footer — плашка и подвал на самих заданиях кейса. c — контекст экрана: { view, header, tools, grid, draft, save, show, practice, lesson, isActive }.
 import { h, add } from '../util/dom.js';
+import { md } from '../util/text.js';
 import { errText } from './login.js';
 import {
-  TEAM_ROLES, JOIN_ROLES, TEAM_POLL_MS, TEAM_MIN, TEAM_MAX, teamScreen, memberLines, parseCode, roleLabel, applyTeamResult, readyToSubmitCase, caseSubmission, nextNonCaseIndex,
+  TEAM_ROLES, TEAM_POLL_MS, TEAM_MIN, TEAM_MAX, teamScreen, memberLines, parseCode, roleLabel, applyTeamResult, readyToSubmitCase, caseSubmission, nextNonCaseIndex,
 } from '../team-model.js';
 
 const RETRY_MS = 20000;
+const rolesForSize = size => size === 2 ? ['coordinator','executor'] : size === 3 ? ['coordinator','executor','checker'] : ['coordinator','executor','checker','reporter'];
 
 export function createTeamCtl({ api, d, n, storage, key }) {
   const aloneKey = `team:alone:${key}`;
@@ -30,7 +32,7 @@ export function createTeamCtl({ api, d, n, storage, key }) {
   const act = async (action, body) => { const r = await api.call(action, Object.assign({ d, n }, body)); if (r.team !== undefined) st.team = r.team || null; return r; };
   return {
     st, load, needLoad,
-    create: async () => { const r = await act('teamCreate', {}); st.fresh = !r.duplicate; return r; },
+    create: async size => { const r = await act('teamCreate', { size }); st.fresh = !r.duplicate; return r; },
     join: (code, role) => act('teamJoin', { code, role }),
     leave: async () => { const r = await api.call('teamLeave', { d, n }); st.team = null; st.fresh = false; return r; },
     submitCase: payload => act('teamSubmitCase', payload),
@@ -40,17 +42,17 @@ export function createTeamCtl({ api, d, n, storage, key }) {
 
 // ---------- общие куски ----------
 
-function roleCard(role) {
+function roleCard(role, size) {
   const r = TEAM_ROLES[role];
   if (!r) return '';
   return h('div', { class: 'team-role card' },
     h('h3', {}, `${r.icon} ${r.title}`),
-    h('ul', { class: 'team-duties' }, r.duties.map((x, i) => h('li', {}, h('label', {}, h('input', { type: 'checkbox', 'aria-label': x, id: `duty-${role}-${i}` }), ' ', x)))));
+    h('ul', { class: 'team-duties' }, [...r.duties, ...(role === 'coordinator' && size === 2 ? ['Также проверяет решение по условию перед отправкой'] : [])].map(x => h('li', {}, x))));
 }
 
 function membersBox(team) {
   return h('div', { class: 'team-members', 'aria-live': 'polite' },
-    h('h3', {}, `Команда ${team.code} · ${team.members.length} из ${TEAM_MAX}`),
+    h('h3', {}, `Команда ${team.code} · ${team.members.length} из ${team.max || TEAM_MAX}`),
     h('ul', {}, memberLines(team).map(x => h('li', {}, x))));
 }
 
@@ -69,41 +71,44 @@ function leaveButton(ctl, c, errBox) {
 function chooseScreen(ctl, c) {
   const err = h('p', { class: 'error', role: 'alert' });
   const code = h('input', { type: 'text', inputmode: 'numeric', maxlength: '4', autocomplete: 'off', name: 'team-code', id: 'team-code', placeholder: '4 цифры', 'aria-label': 'Код команды' });
-  let role = 'executor';
-  const roleBtns = JOIN_ROLES.map(r => h('label', { class: 'team-role-pick' },
-    h('input', { type: 'radio', name: 'team-role', value: r, checked: r === role, onchange: () => { role = r; } }), ` ${roleLabel(r)}`));
+  const role = 'auto';
+  let size = 3;
+  const sizeSelect = h('select', { 'aria-label': 'Количество участников', onchange: e => { size = Number(e.target.value); drawRoles(); } }, [2,3,4].map(n => h('option', {value:n, selected:n===size}, `${n} человека`)));
+  const roleGuide = h('div', {class:'team-roles'});
+  const drawRoles = () => roleGuide.replaceChildren(...rolesForSize(size).map(r => roleCard(r, size)), h('p', {class:'hint'}, size===2 ? 'В паре координатор также проверяет решение. Исполнитель решает и объясняет.': 'Каждый выполняет свою роль. Ответы на сайте вводит только координатор.'));
+  drawRoles();
   const busy = (btn, fn) => async () => {
     err.textContent = '';
     btn.disabled = true;
     try { await fn(); if (c.isActive()) c.show(); } catch (e) { err.textContent = errText(e); btn.disabled = false; }
   };
   const createBtn = h('button', { class: 'btn primary big', type: 'button' }, 'Создать команду');
-  createBtn.addEventListener('click', busy(createBtn, () => ctl.create()));
+  createBtn.addEventListener('click', busy(createBtn, () => ctl.create(size)));
   const joinBtn = h('button', { class: 'btn big', type: 'button' }, 'Войти по коду');
   joinBtn.addEventListener('click', async () => {
     const v = parseCode(code.value);
     if (!v) { err.textContent = 'Код — четыре цифры'; return; }
-    await busy(joinBtn, () => ctl.join(v, role))();
+    await busy(joinBtn, async () => { await ctl.join(v, role); if(c.isActive()) { const first = c.practice().findIndex(t => t.case); if(first>=0) c.draft.index=first; c.save(); c.show(); } })();
   });
   const aloneBtn = h('button', { class: 'link-btn', type: 'button', onclick: () => { ctl.chooseAlone(); c.show(); } }, 'Работать одному');
   add(c.view, c.header(), c.tools(true),
     c.grid('choose', null, [
       h('h2', { class: 'choose-title' }, '👥 Работаем в команде'),
-      h('p', { class: 'muted choose-lead' }, `Дальше кейс — его решает команда из ${TEAM_MIN}–${TEAM_MAX} человек. Роли распределите сами; ответы вводит координатор.`),
+      h('p', { class: 'muted choose-lead' }, `Дальше кейс — его решает команда из ${TEAM_MIN}–${TEAM_MAX} человек. Свободные роли назначаются при входе; ответы вводит координатор.`),
       h('div', { class: 'card team-actions' },
         h('h3', {}, 'Вы создаёте команду?'),
         h('p', { class: 'hint' }, 'Вы станете координатором. Код покажем на следующем экране — назовите его одногруппникам.'),
-        createBtn),
+        h('label', {class:'field'}, 'Количество участников (включая вас)', sizeSelect), createBtn),
       h('div', { class: 'card team-actions' },
         h('h3', {}, 'Вас позвали в команду?'),
         h('label', { class: 'field', for: 'team-code' }, h('span', {}, 'Код команды'), code),
-        h('div', { class: 'team-role-picks', role: 'group', 'aria-label': 'Ваша роль' }, roleBtns),
+        h('p', {class:'hint'}, 'Свободная роль назначится при входе по размеру команды. Координатор вводит ответы, остальные обсуждают и проверяют решение.'),
         joinBtn),
       err,
       h('p', { class: 'hint' }, 'Нет команды (например, нечётное число студентов)? Кейс можно решить самому.'),
       aloneBtn,
       h('h3', { class: 'team-roles-title' }, 'Роли в команде'),
-      h('div', { class: 'team-roles' }, Object.keys(TEAM_ROLES).map(roleCard)),
+      roleGuide,
     ]));
 }
 
@@ -114,8 +119,8 @@ function lobbyScreen(ctl, c) {
     c.grid('choose', null, [
       h('h2', { class: 'choose-title' }, '✅ Команда создана'),
       h('div', { class: 'card team-code-card' }, h('div', { class: 'muted' }, 'Код команды'), h('div', { class: 'team-code', 'aria-label': `Код команды ${team.code.split('').join(' ')}` }, team.code),
-        h('p', { class: 'hint' }, `Назовите код одногруппникам: они выберут «Войти по коду». Код действует 3 часа. В команде ${TEAM_MIN}–${TEAM_MAX} человека.`)),
-      roleCard('coordinator'),
+        h('p', { class: 'hint' }, `Назовите код одногруппникам: они выберут «Войти по коду». Код действует 3 часа. Вы выбрали ${team.max || TEAM_MAX} места. Роли выдаются при входе.`)),
+      roleCard('coordinator', team.max),
       h('button', { class: 'btn primary big', type: 'button', onclick: () => { ctl.st.fresh = false; c.show(); } }, 'К заданиям кейса →'),
     ]));
 }
@@ -144,8 +149,14 @@ function waitScreen(ctl, c) {
     if (i >= 0) c.draft.index = i; else c.draft.stage = 'reflect';
     c.save();
     c.show();
-  } }, 'Пока перейти к остальным заданиям →');
-  box.append(live, roleCard(team.role), skipBtn, err, leaveButton(ctl, c, err),
+  } }, 'Перейти к личной практике после командного кейса →');
+  const tasks = c.practice();
+  const current = tasks[c.draft.index];
+  const caseList = tasks.filter(t => t.case);
+  const caseView = h('section', {class:'team-case-preview'}, h('h3', {}, `Задание кейса ${caseList.indexOf(current)+1} из ${caseList.length}`), h('p', {class:'hint'}, 'Обсуждайте это задание с координатором. Ответ на сайте вводит координатор; здесь вы читаете условие.'), h('div', {html:md(current.text)}), h('div', {html:md(c.lesson.practiceContext?.[current.id] || c.lesson.cases?.find(x=>x.id===current.case)?.text || '')}));
+  const following = tasks.findIndex((t,i)=>i>c.draft.index && t.case);
+  if(following>=0) caseView.append(h('button', {class:'btn', type:'button', onclick:()=>{c.draft.index=following;c.save();c.show();}}, 'Следующее задание кейса →'));
+  box.append(live, roleCard(team.role, team.max), caseView, skipBtn, err, leaveButton(ctl, c, err),
     h('p', { class: 'hint' }, 'Страница обновляется сама раз в 12 секунд. К заданиям кейса можно вернуться, когда координатор его сдаст.'));
   draw();
   const tick = async () => {

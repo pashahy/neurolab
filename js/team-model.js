@@ -18,6 +18,7 @@ export const TEAM_ROLES = {
     icon: '🛠', title: 'Исполнитель',
     duties: ['Решает задание и предлагает ответ команде', 'Объясняет, как к нему пришёл'],
   },
+  reporter: { icon: '📝', title: 'Автор отчёта', duties: ['Записывает ход решения и источники', 'Готовит объяснение результата для защиты'] },
   checker: {
     icon: '🔎', title: 'Проверяющий',
     duties: ['Сверяет ответ с условием и критериями до «Проверить»', 'Замечает пропущенные требования', 'Говорит «стоп», если в ответе есть сомнение'],
@@ -58,7 +59,7 @@ export function memberLines(team) {
   return (team && Array.isArray(team.members) ? team.members : []).map(m => `${m.name || 'Участник'} — ${roleTitle(m.role)}${m.me ? ' (вы)' : ''}`);
 }
 
-export function canJoin(team) { return !!team && !team.submitted && team.members.length < TEAM_MAX; }
+export function canJoin(team) { return !!team && !team.submitted && team.members.length < (team.max || TEAM_MAX); }
 
 // Ответы команды -> черновик участника: задания кейса получают ответ координатора и закрываются. Участнику (не координатору)
 // перезаписываются и уже закрытые: свои ответы на кейс сервер не считает. result: { answers, texts, items }.

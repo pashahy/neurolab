@@ -4,6 +4,12 @@
 .team-duties { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
 .team-duties label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
 .team-duties input { margin-top: 4px; flex: none; }
+.team-role .team-duties { display: block; padding-left: 22px; list-style: disc; }
+.team-role .team-duties li { display: list-item; margin: 6px 0; overflow-wrap: anywhere; }
+.team-role-pick input[type="radio"] { width: 20px; height: 20px; min-height: 20px; padding: 0; flex: 0 0 20px; margin: 0; }
+.team-role-pick { min-width: 0; }
+.team-case-preview { min-width: 0; overflow-wrap: anywhere; }
+.team-case-preview pre { overflow-x: auto; }
 .team-actions { margin: 12px 0; display: grid; gap: 10px; }
 .team-actions h3 { margin: 0; }
 .team-actions input[type="text"] { font-size: 1.4rem; letter-spacing: 0.3em; text-align: center; min-height: 48px; }
