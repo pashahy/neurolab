@@ -1,4 +1,5 @@
 import { h } from '../util/dom.js';
+import { lessonShow } from './board-lesson-show.js';
 import { loadCourse, flatLessons } from '../content.js';
 import { loadSealedLesson as loadLesson } from '../sealed-content.js';
 import { md } from '../util/text.js';
@@ -104,6 +105,7 @@ export async function renderBoard(ctx) {
   const defenseBtn = h('button', { class: 'board-defense-btn', type: 'button' }, '🎲 Защита');
   const hallBtn = h('button', { class: 'board-defense-btn board-hall-btn', type: 'button' }, '🏆 Зал славы');
   const teamsBtn = h('button', { class: 'board-defense-btn board-hall-btn', type: 'button' }, '👥 Команды');
+  const showBtn = h('button', { class: 'board-defense-btn', type: 'button' }, 'Открытое занятие');
   const status = h('span', { class: 'board-status', role: 'status' });
   const link = `${SHORT_LINK}${d}/${n}`;
   const head = h('header', { class: 'board-head' },
@@ -113,6 +115,7 @@ export async function renderBoard(ctx) {
         select(groups.map(g => ({ value: g, label: g })), group, v => ctx.go(hashQuery(`/admin/board/${d}/${n}`, { group: v })), { 'aria-label': 'Группа' })),
       h('a', { class: 'board-link', href: `https://${link}`, target: '_blank', rel: 'noopener' }, link),
       countEl,
+      showBtn,
       defenseBtn,
       hallBtn,
       h('button', { class: 'board-ia', type: 'button', onclick: () => setOutro(true) }, '🏁 Итог пары'),
@@ -147,6 +150,7 @@ export async function renderBoard(ctx) {
   const absent = createAbsentCtl({ call: ctx.call, ref: { group, discipline: d, lesson: n }, onChange: (id, f) => { if (lastData) apply(withAbsent(lastData, id, f), Date.now()); }, onError: t => { status.textContent = t; } });
   const boardEl = h('div', { class: 'board' }, head, grid, livePane, outroPane, foot, celebrate);
   root.replaceChildren(boardEl);
+  boardEl.append(lessonShow(showBtn, () => loadLesson(d, n), alive));
   foot.prepend(absent.strip.el); // C1: полоса «Отсутствуют: N»
   setupDefense();
   hallOverlay(ctx, { group, alive, host: boardEl, button: hallBtn }); // B7: «Зал славы»

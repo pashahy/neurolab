@@ -1,6 +1,17 @@
 /* Доска (#/admin/board/…): тёмная, для проектора; «Мой экран» (#/admin/live/…): под телефон, цвета темы сайта. */
 
 /* ---------- Доска ---------- */
+.lesson-show[open] { position: fixed; inset: 0; box-sizing: border-box; margin: 0; width: 100%; height: 100%; max-width: none; max-height: none; padding: clamp(16px, 3vw, 48px); border: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 1rem; color: var(--b-text); background: var(--b-bg); }
+.lesson-show header, .lesson-show footer { display: flex; align-items: center; justify-content: space-between; gap: .75rem; font-size: clamp(16px, 2vw, 28px); }
+.lesson-show footer div { display: flex; gap: .5rem; }
+.lesson-show-body { overflow: auto; overflow-wrap: anywhere; padding-inline: clamp(0px, 3vw, 60px); font-size: clamp(21px, 2.25vw, 37px); line-height: 1.4; }
+.lesson-show-body h2 { font-size: 1.45em; margin: .4em 0; color: inherit; }
+.lesson-show-body p, .lesson-show-body li { margin-block: .35em; }
+.lesson-show-body summary { cursor: pointer; }
+.lesson-show-options { display: grid; gap: .3em; }
+.lesson-show-options button { display: flex; align-items: baseline; gap: .5em; text-align: left; padding: .2em .6em; background: var(--b-surface); color: inherit; border: 2px solid var(--b-line); border-radius: .35em; font: inherit; cursor: pointer; }
+.lesson-show-options button[aria-pressed="true"] { border-color: var(--b-active); background: #35304e; }
+.lesson-show-cue { border-left: 4px solid var(--b-active); padding: .5em 1em; }
 body.board-mode { --b-bg: #0f0d16; --b-surface: #1f1c2b; --b-line: #3a3550; --b-text: #f4f1fb; --b-muted: #c3bcd4;
   --b-active: #8b7bff; --b-away: #f5b84a; --b-ok: #34d399; --b-ok-bg: #0f3a2b; --b-none: #2b2a33;
   background: var(--b-bg); color: var(--b-text); overflow: hidden; }
