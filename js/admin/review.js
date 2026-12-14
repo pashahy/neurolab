@@ -85,32 +85,55 @@ export async function renderReview(ctx, main) {
   if (!ctx.alive()) return;
   const qg = ctx.query.get('group') || '';
   const group = groups.indexOf(qg) >= 0 ? qg : '';
+  const mode = ctx.query.get('status') === 'exported' ? 'exported' : '';
   const bar = h('div', { class: 'card admin-tools no-print' }, h('div', { class: 'tools-row' },
     h('label', { class: 'field inline' }, h('span', {}, 'Группа'),
-      select([{ value: '', label: 'Все группы' }].concat(groups.map(g => ({ value: g, label: g }))), group, v => ctx.go(hashQuery('/admin/review', { group: v })))),
+      select([{ value: '', label: 'Все группы' }].concat(groups.map(g => ({ value: g, label: g }))), group, v => ctx.go(hashQuery('/admin/review', { group: v, status: mode })))),
+    h('label', { class: 'field inline' }, h('span', {}, 'Статус'),
+      select([{ value: '', label: 'Ждут проверки' }, { value: 'exported', label: 'Выгружены на проверку' }],
+        mode, status => ctx.go(hashQuery('/admin/review', { group, status })))),
     h('div', { class: 'tools-count', id: 'review-count' })));
   const body = h('div', {}, loading('Загружаем очередь…'));
   main.replaceChildren(bar, body);
   let d;
-  try { d = await ctx.call('adminReviewQueue', { group }); } catch (e) {
+  try { d = await ctx.call('adminReviewQueue', { group, includeExported: true }); } catch (e) {
     if (!ctx.alive() || (e && e.handled)) return;
     body.replaceChildren(loadError(errText(e), () => ctx.rerender()));
     return;
   }
   if (!ctx.alive()) return;
-  const queue = Array.isArray(d.queue) ? d.queue : [];
-  bar.querySelector('#review-count').textContent = `Ждут проверки: ${queue.length}`;
-  if (!queue.length) { body.replaceChildren(emptyBox('✅ Всё проверено: развёрнутых ответов без оценки нет.')); return; }
+  const waiting = Array.isArray(d.queue) ? d.queue : [];
+  const exported = Array.isArray(d.exported) ? d.exported : [];
+  const queue = mode ? exported : waiting;
+  bar.querySelector('#review-count').textContent = `Ждут проверки: ${waiting.length} · Выгружены: ${exported.length}`;
+  if (!queue.length) {
+    body.replaceChildren(emptyBox(mode ? 'Нет выгруженных работ без оценки.' : 'Новых работ в очереди нет.'));
+    return;
+  }
+  function restore(q) {
+    const error = h('span', { class: 'error', role: 'alert' });
+    const button = h('button', { type: 'button', class: 'btn small' }, 'Вернуть в очередь');
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      try {
+        await ctx.call('adminReviewReturn', { submissionId: q.submissionId, exportedAt: q.exportedAt });
+        if (ctx.alive()) ctx.rerender();
+      } catch (e) { button.disabled = false; if (ctx.alive()) ctx.fail(e, error); }
+    });
+    return h('div', { class: 'review-restore' }, button, error);
+  }
   // файлы — отдельным блоком под ссылкой: кнопка внутри ссылки была бы вложенным интерактивным элементом
   body.replaceChildren(h('ul', { class: 'review-list' }, queue.map(q => {
     const files = Array.isArray(q.files) ? q.files.filter(f => f && typeof f === 'object') : [];
     return h('li', { class: 'review-entry' },
-      h('a', { class: `review-item${files.length ? ' with-files' : ''}`, href: reviewHref(q) },
+      h('a', { class: `review-item${files.length ? ' with-files' : ''}`, href: reviewHref(q) + (mode ? '&status=exported' : '') },
         h('span', { class: 'review-main' }, h('strong', {}, q.name), h('span', { class: 'muted' }, ` · ${q.group}`)),
         h('span', { class: 'review-sub' }, `${discCode(q.discipline)} · ПЗ ${q.lesson}${q.title ? `. ${q.title}` : ''}${q.kind === 'hw' ? ' · ДЗ' : ''}${q.python ? ' · Python на подтверждении' : ''}`),
-        h('span', { class: 'review-meta' }, `${fmtTime(q.time)} · заданий к проверке: ${Array.isArray(q.tasks) ? q.tasks.length : 0}`)),
+        h('span', { class: 'review-meta' }, `${fmtTime(q.time)} · заданий к проверке: ${Array.isArray(q.tasks) ? q.tasks.length : 0}`),
+        q.exportedAt ? h('strong', {}, 'Выгружено на проверку · ' + fmtTime(q.exportedAt)) : ''),
       signalChips(q.alerts),
-      files.length ? h('div', { class: 'review-files' }, files.map(f => fileRow(ctx, f))) : '');
+      files.length ? h('div', { class: 'review-files' }, files.map(f => fileRow(ctx, f))) : '',
+      q.exportedAt ? restore(q) : '');
   })));
 }
 
@@ -164,7 +187,7 @@ export async function renderWork(ctx, main) {
   if (!ctx.alive()) return;
   const attempts = Array.isArray(sub.attempts) ? sub.attempts : [];
   const st = sub.student || { name: '', group: '' };
-  const backHref = from === 'review' ? '#/admin/review' : `#${hashQuery('/admin/journal', { group: st.group, d: disc })}`;
+  const backHref = from === 'review' ? '#/admin/review' + (q.get('status') === 'exported' ? '?status=exported' : '') : `#${hashQuery('/admin/journal', { group: st.group, d: disc })}`;
   const head = h('div', { class: 'card' },
     h('a', { class: 'back', href: backHref }, from === 'review' ? '← К очереди проверки' : '← К журналу'),
     h('h2', {}, st.name),
@@ -220,6 +243,7 @@ export async function renderWork(ctx, main) {
         pending ? h('div', { class: 'pending-note' }, `⏳ Не оценено вручную: ${pending}`) : '');
     };
     summary.replaceChildren(
+      a.exportedAt ? h('strong', {}, 'Выгружено на проверку · ' + fmtTime(a.exportedAt)) : '',
       h('div', {}, `Попытка ${cur + 1} из ${attempts.length} · ${fmtTime(a.time)}${a.durationMin ? ` · ${a.durationMin} мин` : ''}`,
         a.late ? h('span', { class: 'late-badge' }, '⏰ после срока') : '',
         a.debt ? h('span', { class: 'late-badge' }, '🔁 отработка') : '',

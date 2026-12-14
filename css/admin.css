@@ -146,6 +146,7 @@ ol.sum-list { counter-reset: sum; }
 .review-meta { color: var(--muted); font-size: 0.9rem; }
 /* файлы под ссылкой работы: та же карточка, без верхнего скругления */
 .review-entry { display: grid; }
+.review-restore { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 10px; }
 .review-entry .review-files { display: grid; gap: 6px; margin-top: -1px; padding: 8px 14px 10px; background: var(--surface); border: 1px solid var(--border); border-top: 1px dashed var(--border); border-radius: 0 0 var(--radius) var(--radius); box-shadow: var(--shadow); }
 .review-item.with-files { border-bottom-left-radius: 0; border-bottom-right-radius: 0; box-shadow: none; }
 
