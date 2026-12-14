@@ -17,6 +17,7 @@ import { isSealedLesson } from '../sealed-content.js';
 import { restoreDraftTasks, pendingCount, canonIds } from '../sealed-state.js';
 import { createTaskChecker } from '../task-check.js';
 import { confirmedGrade } from '../python-review.js';
+import { homeworkQuota, homeworkAttemptLabel } from '../submission-quota-window.js';
 
 const HW_MINUTES = 15;
 // В демо (#/demo4) попытки, отметка и XP живут только в памяти страницы и не попадают в данные вошедшего студента
@@ -37,13 +38,14 @@ export function homeworkChooser(ctx, onPick) {
   const { app, lesson, key, plural } = ctx;
   const rec = bank(ctx).homework(key);
   const used = rec ? rec.attempts : 0;
-  const over = used >= HW_MAX_ATTEMPTS;
+  const maxAttempts = homeworkQuota(HW_MAX_ATTEMPTS, ctx.preview);
+  const over = used >= maxAttempts;
   const why = lesson.homework && typeof lesson.homework.why === 'string' ? lesson.homework.why : '';
   return h('div', { class: 'card hw-card' },
     h('h2', { class: 'v4-label' }, '📝 Домашнее задание'),
     why ? h('div', { class: 'hw-why', html: md(why) }) : '',
     h('p', { class: 'hint hw-status' },
-      over ? 'Попытки ДЗ закончились.' : `Попыток осталось: ${HW_MAX_ATTEMPTS - used} из ${HW_MAX_ATTEMPTS}. Засчитывается лучшая.`,
+      over ? 'Попытки ДЗ закончились.' : maxAttempts === Infinity ? 'Лимит попыток ДЗ снят до 16 декабря, 00:00 МСК. Засчитывается лучшая.' : `Попыток осталось: ${HW_MAX_ATTEMPTS - used} из ${HW_MAX_ATTEMPTS}. Засчитывается лучшая.`,
       rec ? ` Лучшая отметка: ${MARK_LABEL[rec.mark]}.` : ''),
     h('div', { class: 'hw-levels', role: 'group', 'aria-label': 'Уровень ДЗ' }, LEVELS.map(l => {
       const tasks = homeworkTasks(lesson, l.id);
@@ -87,7 +89,7 @@ export function homeworkV4(ctx, startLevel) {
     const level = hd.level;
     const tasks = homeworkTasks(lesson, level);
     const used = (bank(ctx).homework(key) || { attempts: 0 }).attempts;
-    if (!tasks.length || used >= HW_MAX_ATTEMPTS) { hd.level = null; drawChooser(); return; }
+    if (!tasks.length || used >= homeworkQuota(HW_MAX_ATTEMPTS, preview)) { hd.level = null; drawChooser(); return; }
     startChecks();
     const errLine = h('p', { class: 'error', role: 'alert' });
     const submitBtn = h('button', { class: 'btn primary big', type: 'button', onclick: submitHw }, preview ? '📤 Сдать ДЗ (демо)' : '📤 Сдать ДЗ');
@@ -102,7 +104,7 @@ export function homeworkV4(ctx, startLevel) {
       refreshWait();
       const left = tasks.filter(t => !hd.locked[t.id]).length;
       submitBtn.disabled = left > 0;
-      note.textContent = left > 0 ? `Осталось заданий: ${left}. Проверьте ответ или пропустите задание.` : `Готово к сдаче. Попытка ${used + 1} из ${HW_MAX_ATTEMPTS}.`;
+      note.textContent = left > 0 ? `Осталось заданий: ${left}. Проверьте ответ или пропустите задание.` : `Готово к сдаче. ${homeworkAttemptLabel(used + 1, preview)}.`;
     };
     const cards = tasks.map((t, i) => {
       const body = h('div', { class: 'task-body' });
@@ -122,7 +124,7 @@ export function homeworkV4(ctx, startLevel) {
       return [card, ui, t];
     });
     mount(head(levelTitle(lesson, level)),
-      h('p', { class: 'hint' }, `Попытка ${used + 1} из ${HW_MAX_ATTEMPTS} · ≈ ${HW_MINUTES} мин. Засчитывается лучшая попытка.`),
+      h('p', { class: 'hint' }, `${homeworkAttemptLabel(used + 1, preview)} · ≈ ${HW_MINUTES} мин. Засчитывается лучшая попытка.`),
       ...cards.map(c => c[0]),
       submitBtn, note, waitNote, errLine,
       h('button', { class: 'btn ghost big', type: 'button', onclick: () => { hd.level = null; saveHd(); drawChooser(); } }, '↩ Другой уровень'));
@@ -174,14 +176,14 @@ export function homeworkV4(ctx, startLevel) {
   }
 
   function drawResult({ grade, mark, rec, level, res, subId }) {
-    const left = HW_MAX_ATTEMPTS - rec.attempts;
+    const left = homeworkQuota(HW_MAX_ATTEMPTS, preview) - rec.attempts;
     const syncLine = h('p', { class: 'hint', role: res && res.rejected !== undefined ? 'alert' : null }, syncText(res || {}));
     // ДЗ не ушло сразу (сеть, таймаут, ошибка или busy сервера): тот же живой статус повторов, что и у сдачи занятия
     // (очередь, пауза и «Отправить сейчас» общие); по итогу повтора меняется строка syncLine
     const queued = !preview && res && !res.sent && res.rejected === undefined && !res.limit && !res.hold && subId;
     const live = queued ? queuedLive(app, { id: subId, parts: { icon: h('span'), title: h('span'), text: syncLine } }) : null;
     mount(head(levelTitle(lesson, level)), h('div', { class: 'card result hw-result' },
-      h('h2', { class: 'v4-label' }, `Результат · попытка ${rec.attempts} из ${HW_MAX_ATTEMPTS}`),
+      h('h2', { class: 'v4-label' }, `Результат · ${homeworkAttemptLabel(rec.attempts, preview).toLowerCase()}`),
       h('div', { class: 'big-score' }, `${grade.score} / ${grade.max}`),
       h('p', { class: 'muted' }, 'баллов за ДЗ'),
         grade.items.some(i => i.type === 'python') ? h('p', { class: 'hint' }, 'Баллы и отметка предварительные: Python проверит преподаватель. В рейтинг войдут только подтверждённые баллы.') : '',
@@ -192,7 +194,7 @@ export function homeworkV4(ctx, startLevel) {
       syncLine,
       ...(live ? live.nodes : [])),
     left > 0
-      ? h('button', { class: 'btn primary big', type: 'button', onclick: drawChooser }, `Ещё попытка (осталось ${left})`)
+      ? h('button', { class: 'btn primary big', type: 'button', onclick: drawChooser }, left === Infinity ? 'Ещё попытка' : `Ещё попытка (осталось ${left})`)
       : h('p', { class: 'hw-over', role: 'status' }, 'Попытки ДЗ закончились'),
     h('a', { class: 'btn ghost big', href: back }, preview ? 'На главную' : 'К карте курса'));
   }
