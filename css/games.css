@@ -1,0 +1,68 @@
+.arc { max-width: 1120px; margin: auto; }
+.arc-header, .arc-meta, .arc-bar, .arc-run { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.arc-header .display, .arc .card, .arc h2 { margin: 0; }
+.arc-intro { margin: 12px 0 24px; color: var(--muted); max-width: 68ch; }
+.arc-total, .arc-score { background: var(--primary-soft); color: var(--primary); font-weight: 700; }
+.arc-total { border-radius: 30px; padding: 8px 16px; }
+.arc-grid, .arc-columns { display: grid; gap: 18px; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.arc .arc-tile { color: var(--text); text-decoration: none; grid-column: span 2; overflow: hidden; padding: 0; display: flex; flex-direction: column; transition: transform 160ms var(--ease), border-color 160ms; }
+.arc-tile:nth-child(4) { grid-column: 2 / span 2; }
+.arc-art { display: block; width: 100%; aspect-ratio: 16 / 7; height: auto; image-rendering: pixelated; background: #171632; }
+.arc-copy { flex: 1; display: flex; flex-direction: column; padding: 16px 18px; }
+.arc-meta { font-size: .85rem; color: var(--muted); font-weight: 600; }
+.arc-done { color: var(--ok); font-weight: 700; }
+.arc-copy h2 { margin: 10px 0 6px; font-size: 1.08rem; }
+.arc-copy p { margin: 0 0 16px; line-height: 1.4; }
+.arc-link { margin-top: auto; font-weight: 700; color: var(--primary); }
+.arc-title { font-size: clamp(1.35rem, 3.2vw, 2rem); margin: 8px 0 20px; }
+.arc-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.arc-columns > .card { min-width: 0; padding: clamp(14px, 2vw, 22px); }
+.arc .arc-play { position: sticky; top: 76px; scroll-margin-top: 76px; }
+.arc-play:focus { outline: none; }
+.arc-bar { margin-bottom: 12px; }
+.arc-play .arc-art { border-radius: 14px; }
+.arc-score { margin-top: 10px; padding: 8px; border-radius: 10px; font-size: .96rem; text-align: center; font-variant-numeric: tabular-nums; }
+.arc-buttons { display: flex; gap: 8px; margin-bottom: 10px; }
+.arc-buttons .arc-key { flex: 1 1 0; padding: 10px 4px; min-height: 48px; border-radius: 14px; font-size: .95rem; font-weight: 700; }
+.arc-buttons .arc-key[aria-disabled=true] { cursor: default; }
+.arc-bot .arc-key { font-size: 1.4rem; }
+.arc-gems .arc-key { border-bottom-width: 4px; }
+.arc-gems .arc-key:nth-child(1) { border-bottom-color: #e85395; }
+.arc-gems .arc-key:nth-child(2) { border-bottom-color: #11a6e3; }
+.arc-gems .arc-key:nth-child(3) { border-bottom-color: #e6a218; }
+.arc-feedback, .arc-note { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .94rem; line-height: 1.4; margin: 12px 0 0; }
+.arc-feedback:not(:empty) { border-radius: 12px; background: var(--surface-2); padding: 12px; }
+.arc-feedback.is-good:not(:empty) { color: var(--ok); background: var(--ok-soft); }
+.arc-feedback.is-try:not(:empty) { color: var(--warn); background: var(--warn-soft); }
+.arc-note { color: var(--muted); min-height: 1.4em; }
+.arc-code p, .arc-instructions { margin: 10px 0 14px; }
+.arc-example { border-left: 3px solid var(--primary); padding-left: 10px; }
+.arc-tip { margin: 2px 0 12px; }
+.arc-tip summary { color: var(--primary); font-weight: 650; cursor: pointer; padding: 6px 0; }
+.arc-tip p { margin-top: 2px; }
+.arc-run { margin-top: 12px; }
+.arc-run .primary { flex: 1 1 auto; }
+.arc .code-editor { display: block; width: 100%; min-width: 0; line-height: 1.5; }
+@media (hover: hover) {
+  .arc-tile:hover, .arc-buttons .btn:hover:enabled { border-color: var(--primary); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .arc-tile:hover { transform: translateY(-4px); }
+}
+@media (pointer: fine) and (min-width: 800px) {
+  .arc .keybar { display: none; }
+}
+@media (max-width: 959px) {
+  .arc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .arc .arc-tile { grid-column: auto; }
+  .arc-columns { grid-template-columns: minmax(0, 1fr); }
+  .arc .arc-play { position: relative; top: auto; }
+}
+@media (max-width: 605px) {
+  .arc-grid { grid-template-columns: minmax(0, 1fr); }
+  .arc-run .btn { flex: 1 1 100%; }
+  .arc-buttons { gap: 5px; }
+  .arc-buttons .arc-key { font-size: .85rem; }
+  .arc-bot .arc-key { font-size: 1.25rem; }
+  .arc .code-editor { font-size: 16px; }
+}

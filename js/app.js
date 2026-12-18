@@ -125,7 +125,7 @@ function flushUI() {
   return app.submitter.flush({ auto: true }).then(() => {
     if (app.submitter.pending() === before) return;
     const [a, , c] = currentPath().split('/').filter(Boolean);
-    if (isDemo(a) || a === 'login' || a === 'admin' || (a === 'd' && c)) return;
+    if (isDemo(a) || a === 'login' || a === 'admin' || a === 'games' || (a === 'd' && c)) return;
     route();
   });
 }
@@ -135,7 +135,7 @@ function flushUI() {
 function softRefresh(id, { force = false } = {}) {
   const [a0, b0, c0] = currentPath().split('/').filter(Boolean);
   // Returning from another tab must not start account/grade requests during a lesson or login.
-  if (a0 === 'login' || a0 === 'admin' || a0 === 'present' || isDemo(a0) || (a0 === 'd' && c0)) return;
+  if (a0 === 'login' || a0 === 'admin' || a0 === 'present' || a0 === 'games' || isDemo(a0) || (a0 === 'd' && c0)) return;
   const withProgress = !a0 || (a0 === 'd' && !!b0 && !c0);
   Promise.all([app.refreshAccount({ force }), withProgress ? app.syncProgress() : false]).then(([acc, prog]) => {
     if (acc || prog) rerenderIfStill(id);
@@ -147,7 +147,7 @@ function softRefresh(id, { force = false } = {}) {
 function rerenderIfStill(id) {
   if (app.routeId !== id) return;
   const [a, , c] = currentPath().split('/').filter(Boolean);
-  if (isDemo(a) || a === 'present' || a === 'login' || a === 'admin' || (a === 'd' && c)) return;
+  if (isDemo(a) || a === 'present' || a === 'games' || a === 'login' || a === 'admin' || (a === 'd' && c)) return;
   route();
 }
 
@@ -191,6 +191,7 @@ function route() {
   else if (isDemo(a)) job = renderView('lesson', a, 0); // демо доступно без входа
   else if (a === 'rating') job = renderView('rating');
   else if (a === 'sandbox') job = renderView('sandbox', [b, c].filter(Boolean), query);
+  else if (a === 'games') job = renderView('games', b);
   else if (a === 'memo') job = renderView('cheatsheet');
   else if (a === 'profile') job = renderView('profile');
   else if (a === 'portfolio') job = renderView('portfolio');

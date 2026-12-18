@@ -22,6 +22,12 @@ export async function renderHome(app) {
   const first = p.name.split(' ')[1] || p.name;
   const streak = h('div', { class: 'hero-streak' });
   const courses = h('div', { class: 'courses' });
+  courses.append(h('a', { class: 'card course-card', href: '#/games' },
+    h('div', { class: 'cover memo-cover', 'aria-hidden': 'true' }, h('span', {}, '🎮')),
+    h('div', { class: 'course-info' },
+      h('div', { class: 'course-title' }, 'Игры на Python'),
+      h('div', { class: 'course-code' }, '5 мини-игр · Допиши код и сыграй сам')),
+    h('span', { class: 'chev', 'aria-hidden': 'true' }, '›')));
   // Шпаргалка — равнозначная карточка рядом с дисциплинами
   courses.append(h('a', { class: 'card course-card memo-card', href: '#/memo' },
     h('div', { class: 'cover memo-cover', 'aria-hidden': 'true' }, h('span', {}, '📖')),

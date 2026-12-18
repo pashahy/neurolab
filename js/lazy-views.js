@@ -1,6 +1,6 @@
 import { h } from './util/dom.js';
 
-const styleOrder = ['lesson-v5', 'admin', 'board', 'sandbox', 'team', 'themes', 'portfolio'];
+const styleOrder = ['lesson-v5', 'admin', 'board', 'sandbox', 'team', 'themes', 'portfolio', 'games'];
 const styleLoads = new Map();
 const styleLink = name => document.head.querySelector(`link[rel="stylesheet"][href="css/${name}.css"]`);
 
@@ -31,6 +31,7 @@ function adminStyles([section]) {
 
 const screens = {
   home: { load: () => import('./ui/home.js'), render: 'renderHome' },
+  games: { load: () => import('./ui/games.js'), render: 'renderGames', styles: () => ['games'] },
   course: { load: () => import('./ui/course.js'), render: 'renderCourse' },
   lesson: { load: () => import('./ui/lesson.js'), render: 'renderLesson', styles: () => ['lesson-v5', 'team'] },
   presentation: { load: () => import('./ui/lesson-v5.js'), render: 'renderPresentation', styles: () => ['lesson-v5'] },
